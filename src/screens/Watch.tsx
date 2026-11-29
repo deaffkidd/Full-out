@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SECTIONS, getItem } from '../data/catalog.ts'
-import { playCheer, playTick } from '../lib/audio.ts'
+import { playCheer, playTick, speak } from '../lib/audio.ts'
 import { useApp } from '../state.tsx'
 import { Stage } from '../components/Stage.tsx'
 import { Confetti, Frame } from '../components/Ui.tsx'
@@ -19,6 +19,11 @@ export function Watch({ onBack }: { onBack: () => void }) {
   const [tick, setTick] = useState(-1)
   const [done, setDone] = useState(false)
   const current = sequence[step]
+
+  useEffect(() => {
+    const showing = sequence[step]
+    if (showing && !done) speak(`${showing.section.label}. ${showing.item.name}`)
+  }, [step, done, sequence])
 
   useEffect(() => {
     if (done || !sequence[step]) return
@@ -54,8 +59,9 @@ export function Watch({ onBack }: { onBack: () => void }) {
         {done ? <Confetti show /> : null}
         <Stage
           pose={current?.item.pose ?? 'high-v'}
+          formation={current?.item.formation ?? 'stunt'}
           label={done ? 'Full out!' : current?.item.name}
-          sub={done ? state.routineName : current?.section.label}
+          sub={done ? `${state.team.gym} · ${state.profile?.squad}` : current?.section.label}
           tick={done ? 7 : tick}
           showCounts
         />
@@ -88,7 +94,7 @@ export function Watch({ onBack }: { onBack: () => void }) {
             </button>
           </div>
         ) : (
-          <p className="hint-line">Open parts are skipped until you fill them.</p>
+          <p className="hint-line">2:30 routine. Open parts are skipped. Real skills are learned with a coach.</p>
         )}
       </div>
     </Frame>

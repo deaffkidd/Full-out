@@ -36,7 +36,7 @@ export function SpellingRound({
 }) {
   const { state, finishSpelling } = useApp()
   const meta = listMeta(listId, state.customLists)
-  const [queue] = useState(() => buildQueue(poolFor(listId, state.customLists), state.words, state.session, 6))
+  const [queue] = useState(() => buildQueue(poolFor(listId, state.customLists), state.words, state.session, state.season.pending ? 3 : 6))
   const [index, setIndex] = useState(0)
   const [leave, setLeave] = useState(false)
   const [slow, setSlow] = useState(false)

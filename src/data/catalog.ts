@@ -1,4 +1,4 @@
-import type { AvatarId, Item, PoseId, SectionId } from '../types.ts'
+import type { AvatarId, FormationId, Item, PoseId, SectionId } from '../types.ts'
 
 export type Avatar = {
   id: AvatarId
@@ -18,13 +18,18 @@ export const AVATARS: Avatar[] = [
 ]
 
 export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
-  { id: 'opening', label: 'Walk-in', hint: 'How you enter' },
-  { id: 'chant', label: 'Chant', hint: 'Sharp motions' },
-  { id: 'jumps', label: 'Jumps', hint: 'Jump shapes' },
-  { id: 'dance', label: 'Dance', hint: 'Hit the beat' },
-  { id: 'stunt', label: 'Hit pose', hint: 'Freeze strong' },
-  { id: 'ending', label: 'Ending', hint: 'Finish full out' },
+  { id: 'standing', label: 'Standing tumbling', hint: 'From a stand' },
+  { id: 'running', label: 'Running tumbling', hint: 'Down the floor' },
+  { id: 'jumps', label: 'Jumps', hint: 'Toe touch, pike, hurdler' },
+  { id: 'stunts', label: 'Stunts', hint: 'Flyer, bases, back spot' },
+  { id: 'pyramid', label: 'Pyramid', hint: 'Groups connected' },
+  { id: 'baskets', label: 'Basket tosses', hint: 'The flyer rides up' },
+  { id: 'dance', label: 'Dance', hint: 'Hit the music' },
 ]
+
+export const DIVISIONS = ['Mini', 'Youth', 'Junior', 'Senior', 'Open'] as const
+
+export const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const
 
 export const POSES: Record<PoseId, { la: number; ra: number; ll: number; rl: number; lean: number }> = {
   'high-v': { la: 128, ra: -128, ll: 8, rl: -8, lean: 0 },
@@ -39,6 +44,10 @@ export const POSES: Record<PoseId, { la: number; ra: number; ll: number; rl: num
   cradle: { la: 78, ra: -58, ll: 4, rl: -4, lean: 0 },
   bow: { la: 58, ra: -24, ll: 8, rl: -4, lean: 24 },
   ending: { la: 136, ra: -136, ll: 24, rl: -24, lean: 0 },
+  tuck: { la: 36, ra: -36, ll: 72, rl: -72, lean: -12 },
+  pike: { la: 108, ra: -108, ll: 78, rl: -78, lean: 14 },
+  liberty: { la: 168, ra: -30, ll: 4, rl: -8, lean: 0 },
+  extension: { la: 162, ra: -162, ll: 2, rl: -2, lean: 0 },
 }
 
 const skill = (
@@ -47,25 +56,52 @@ const skill = (
   section: SectionId,
   pose: PoseId,
   cost: number,
+  minLevel: number,
+  formation: FormationId,
   blurb: string,
-): Item => ({ id, name, kind: 'skill', section, pose, cost, blurb })
+): Item => ({ id, name, kind: 'skill', section, pose, cost, minLevel, formation, blurb })
 
 export const ITEMS: Item[] = [
-  skill('high-v', 'High V', 'opening', 'high-v', 0, 'Arms up in a sharp V to open the routine.'),
-  skill('ending-bow', 'Proud bow', 'ending', 'bow', 0, 'Bow to the crowd and hold your smile.'),
-  skill('toe-touch', 'Toe touch', 'jumps', 'toe-touch', 12, 'A classic cheer jump shape.'),
-  skill('t-motion', 'T motion', 'chant', 't', 16, 'Arms straight out. Strong and clean.'),
-  skill('high-punch', 'High punch', 'chant', 'punch', 16, 'One arm punches up on the beat.'),
-  skill('dance-hit', 'Dance hit', 'dance', 'dance', 20, 'A sharp dance pose on the music.'),
-  skill('final-v', 'Final V', 'ending', 'ending', 20, 'End tall, arms in a High V.'),
-  skill('herkie', 'Herkie', 'jumps', 'herkie', 24, 'One leg reaches forward, one stays back.'),
-  skill('reach-up', 'Reach up', 'stunt', 'load', 24, 'A tall pose. Real stunts stay with your coach.'),
-  skill('low-clap', 'Low clap', 'chant', 'clap', 28, 'Clap low and sharp on count 8.'),
-  skill('hurdler', 'Hurdler', 'jumps', 'hurdler', 28, 'One leg reaches out to the side.'),
-  skill('pivot', 'Pivot step', 'dance', 'dance', 32, 'Turn toward the audience and hit.'),
-  skill('hit-pose', 'Hit pose', 'stunt', 'ending', 32, 'Freeze, smile, and sell the hit.'),
-  skill('kiss-out', 'Spark ending', 'ending', 'clap', 36, 'A bright last pose before the bow.'),
-  skill('basket-arms', 'Basket arms', 'stunt', 'cradle', 40, 'Arms make a basket shape for the pose.'),
+  skill('back-walkover', 'Back walkover', 'standing', 'bow', 0, 1, 'tumble', 'A standing back walkover. A picture, not a lesson.'),
+  skill('back-handspring', 'Back handspring', 'standing', 'tuck', 18, 2, 'tumble', 'Standing back handspring. Level 2 tumbling.'),
+  skill('standing-tuck', 'Standing tuck', 'standing', 'tuck', 28, 4, 'tumble', 'A tuck from a stand. Level 4.'),
+  skill('standing-full', 'Standing full', 'standing', 'tuck', 40, 6, 'tumble', 'A full twisting tuck from a stand. Level 6.'),
+
+  skill('round-off', 'Round-off', 'running', 'high-v', 0, 1, 'tumble', 'Round-off down the floor. Level 1 running tumbling.'),
+  skill('running-handspring', 'Running handspring', 'running', 'tuck', 16, 2, 'tumble', 'Round-off back handspring. Level 2.'),
+  skill('tuck', 'Tuck', 'running', 'tuck', 22, 3, 'tumble', 'Round-off handspring tuck. Level 3.'),
+  skill('layout', 'Layout', 'running', 'extension', 28, 4, 'tumble', 'A layout. Body long, one flip. Level 4.'),
+  skill('full', 'Full', 'running', 'tuck', 36, 5, 'tumble', 'A full. One flip and a full twist. Level 5.'),
+  skill('double-full', 'Double full', 'running', 'tuck', 44, 6, 'tumble', 'A double full. Level 6 tumbling.'),
+
+  skill('toe-touch', 'Toe touch', 'jumps', 'toe-touch', 0, 1, 'jump', 'The all-star toe touch.'),
+  skill('pike', 'Pike', 'jumps', 'pike', 14, 2, 'jump', 'A pike jump. Legs together, out in front.'),
+  skill('hurdler', 'Hurdler', 'jumps', 'hurdler', 16, 2, 'jump', 'A hurdler. One leg reaches to the side.'),
+  skill('herkie', 'Herkie', 'jumps', 'herkie', 20, 3, 'jump', 'A herkie. One leg forward, one back.'),
+
+  skill('prep', 'Prep', 'stunts', 'high-v', 0, 1, 'stunt', 'Prep level. Flyer, main base, side bases, back spot.'),
+  skill('extension', 'Extension', 'stunts', 'extension', 18, 2, 'stunt', 'Both feet at extension. Level 2.'),
+  skill('liberty', 'Liberty', 'stunts', 'liberty', 24, 3, 'stunt', 'A liberty. One foot at the knee. Level 3.'),
+  skill('heel-stretch', 'Heel stretch', 'stunts', 'liberty', 30, 4, 'stunt', 'Heel stretch. Level 4.'),
+  skill('arabesque', 'Arabesque', 'stunts', 'liberty', 30, 4, 'stunt', 'An arabesque scale. Level 4.'),
+  skill('full-up', 'Full-up', 'stunts', 'extension', 32, 4, 'stunt', 'A full-up to extension. Level 4.'),
+  skill('scorpion', 'Scorpion', 'stunts', 'liberty', 36, 5, 'stunt', 'A scorpion. Level 5.'),
+  skill('bow-arrow', 'Bow and arrow', 'stunts', 'liberty', 36, 5, 'stunt', 'A bow and arrow. Level 5.'),
+  skill('tic-toc', 'Tic-toc', 'stunts', 'liberty', 40, 5, 'stunt', 'A tic-toc. The free foot switches. Level 5.'),
+
+  skill('prep-pyramid', 'Prep pyramid', 'pyramid', 'high-v', 0, 1, 'pyramid', 'A prep-level pyramid. Groups stay connected.'),
+  skill('extended-pyramid', 'Extended pyramid', 'pyramid', 'extension', 24, 3, 'pyramid', 'An extended two-foot pyramid. Level 3.'),
+  skill('liberty-pyramid', 'Liberty pyramid', 'pyramid', 'liberty', 32, 4, 'pyramid', 'A braced liberty pyramid. Level 4.'),
+  skill('scorpion-pyramid', 'Scorpion pyramid', 'pyramid', 'liberty', 42, 6, 'pyramid', 'A scorpion pyramid. Level 6.'),
+
+  skill('load-in', 'Basket shape', 'baskets', 'cradle', 0, 1, 'basket', 'The group shows a basket shape. Tosses come later, with a coach.'),
+  skill('straight-ride', 'Straight ride', 'baskets', 'extension', 16, 2, 'basket', 'A straight-ride basket. Level 2.'),
+  skill('toe-touch-basket', 'Toe-touch basket', 'baskets', 'toe-touch', 24, 3, 'basket', 'A toe-touch basket. Level 3.'),
+  skill('kick-full', 'Kick full', 'baskets', 'hurdler', 38, 5, 'basket', 'A kick full basket. Level 5.'),
+
+  skill('dance-hit', 'Dance hit', 'dance', 'dance', 0, 1, 'dance', 'A sharp dance section on the music.'),
+  skill('jazz-section', 'Jazz section', 'dance', 'dance', 14, 2, 'dance', 'A jazz phrase through the 8-count.'),
+  skill('elite-dance', 'Elite dance', 'dance', 'dance', 22, 4, 'dance', 'A harder dance section. Level 4.'),
 
   { id: 'uni-magenta', name: 'Magenta shell', kind: 'uniform', cost: 0, blurb: 'Classic competition magenta.', color: '#D31266', accent: '#FFD6E8' },
   { id: 'uni-navy', name: 'Navy shell', kind: 'uniform', cost: 14, blurb: 'Navy with a gold center panel.', color: '#1E2A78', accent: '#FFC24D' },
@@ -92,8 +128,8 @@ export const ITEMS: Item[] = [
   { id: 'mat-gold', name: 'Gold floor', kind: 'mat', cost: 18, blurb: 'Gold floor for championship day.', color: '#E0A020', accent: '#FFF4D2' },
   { id: 'mat-blocks', name: 'Block panels', kind: 'mat', cost: 20, blurb: 'A floor made of chunky color panels.', color: '#1F6F78', accent: '#FFC24D', blocks: true },
 
-  { id: 'sign-none', name: 'No sign', kind: 'sign', cost: 0, blurb: 'Perform without a sideline sign.', color: '#FFFFFF', accent: '#241B3A', text: '' },
-  { id: 'sign-go', name: 'GO! sign', kind: 'sign', cost: 8, blurb: 'A loud GO! for the sideline.', color: '#FFC24D', accent: '#1E2A78', text: 'GO!' },
+  { id: 'sign-none', name: 'No sign', kind: 'sign', cost: 0, blurb: 'Perform with no floor sign.', color: '#FFFFFF', accent: '#241B3A', text: '' },
+  { id: 'sign-go', name: 'GO! sign', kind: 'sign', cost: 8, blurb: 'A loud GO! for the hit.', color: '#FFC24D', accent: '#1E2A78', text: 'GO!' },
   { id: 'sign-hit', name: 'HIT sign', kind: 'sign', cost: 8, blurb: 'Hold HIT on the hit pose.', color: '#FFFFFF', accent: '#D31266', text: 'HIT' },
   { id: 'sign-full', name: 'FULL OUT sign', kind: 'sign', cost: 12, blurb: 'The words for your ending.', color: '#D31266', accent: '#FFFFFF', text: 'FULL OUT' },
   { id: 'sign-squad', name: 'SQUAD sign', kind: 'sign', cost: 12, blurb: 'A sign with your squad on it.', color: '#1E2A78', accent: '#FFC24D', text: 'SQUAD' },
@@ -102,7 +138,9 @@ export const ITEMS: Item[] = [
 export const BADGES: { id: string; name: string; how: string }[] = [
   { id: 'first-count', name: 'First count', how: 'Finish one practice' },
   { id: 'three-filled', name: 'Building it', how: 'Fill 3 parts of the routine' },
-  { id: 'full-routine', name: 'Full routine', how: 'Fill all 6 parts' },
+  { id: 'full-routine', name: 'Full routine', how: 'Fill all 7 parts of the 2:30' },
+  { id: 'bid', name: 'Summit bid', how: 'Earn a bid to The Summit' },
+  { id: 'summit-team', name: 'Summit team', how: 'Compete at The Summit' },
   { id: 'perfect', name: 'Clean hit', how: 'Get a perfect spelling round' },
   { id: 'streak-3', name: '3-day streak', how: 'Practice 3 days in a row' },
   { id: 'streak-7', name: '7-day streak', how: 'Practice 7 days in a row' },
@@ -113,14 +151,23 @@ export const BADGES: { id: string; name: string; how: string }[] = [
 ]
 
 export const STARTER_OWNED = [
-  'high-v',
-  'ending-bow',
+  'back-walkover',
+  'round-off',
+  'toe-touch',
+  'prep',
+  'prep-pyramid',
+  'load-in',
+  'dance-hit',
   'uni-magenta',
   'bow-gold',
   'pom-magenta',
   'mat-blue',
   'sign-none',
 ]
+
+export function levelUpCost(level: number): number {
+  return 40 * level
+}
 
 export function getItem(id: string | null | undefined): Item | undefined {
   if (!id) return undefined

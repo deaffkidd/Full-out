@@ -12,6 +12,7 @@ import { BrainBreak } from './screens/Brain.tsx'
 import { ParentDash, ParentGate } from './screens/Parent.tsx'
 import { CraftRoom } from './screens/CraftRoom.tsx'
 import { Gym } from './screens/Gym.tsx'
+import { Season } from './screens/Season.tsx'
 
 export default function App() {
   return (
@@ -56,10 +57,19 @@ function Shell() {
         onHome={() => setRoute({ name: 'home' })}
         onWatch={() => setRoute({ name: 'watch' })}
         onBreak={() => setRoute({ name: 'brain' })}
+        onSeason={() => setRoute({ name: 'season' })}
       />
     )
   }
   if (route.name === 'watch') return <Watch onBack={() => setRoute({ name: 'home' })} />
+  if (route.name === 'season') {
+    return (
+      <Season
+        onBack={() => setRoute({ name: 'home' })}
+        onPractice={(kind) => setRoute(kind === 'spell' ? { name: 'spell', listId: 'cheer' } : { name: 'write', mode: 'fix' })}
+      />
+    )
+  }
   if (route.name === 'locker') return <Locker section={route.section} onBack={() => setRoute({ name: 'home' })} />
   if (route.name === 'craft') return <CraftRoom onBack={() => setRoute({ name: 'home' })} />
   if (route.name === 'gym') return <Gym onBack={() => setRoute({ name: 'home' })} />

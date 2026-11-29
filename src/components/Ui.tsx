@@ -18,7 +18,7 @@ export function TopBar({ title, onBack }: { title?: string; onBack?: () => void 
       <span className="spacer" />
       {ready ? (
         <span className="pill" data-testid="counts">
-          {state.counts} counts
+          {state.counts} points
         </span>
       ) : null}
       {ready && state.streak.count > 0 ? <span className="pill">{state.streak.count}-day</span> : null}

@@ -54,7 +54,7 @@ export function WritingRound({
   onExit: () => void
 }) {
   const { state, finishWriting, addTime } = useApp()
-  const [tasks] = useState(() => tasksFor(mode))
+  const [tasks] = useState(() => tasksFor(mode, state.season.pending ? 2 : 4))
   const [index, setIndex] = useState(0)
   const [clean, setClean] = useState(0)
   const [helped, setHelped] = useState(0)
@@ -141,10 +141,10 @@ export function WritingRound({
   )
 }
 
-function tasksFor(mode: WriteMode): (FixTask | BuildTask | ExpandTask | PromptTask)[] {
-  if (mode === 'fix') return shuffle(FIX_TASKS).slice(0, 4)
-  if (mode === 'build') return shuffle(BUILD_TASKS).slice(0, 4)
-  if (mode === 'expand') return shuffle(EXPAND_TASKS).slice(0, 4)
+function tasksFor(mode: WriteMode, count: number): (FixTask | BuildTask | ExpandTask | PromptTask)[] {
+  if (mode === 'fix') return shuffle(FIX_TASKS).slice(0, count)
+  if (mode === 'build') return shuffle(BUILD_TASKS).slice(0, count)
+  if (mode === 'expand') return shuffle(EXPAND_TASKS).slice(0, count)
   if (mode === 'story') return shuffle(STORY_TASKS).slice(0, 1)
   return shuffle(THREE_TASKS).slice(0, 1)
 }

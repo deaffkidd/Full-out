@@ -1,12 +1,16 @@
 import { getItem } from '../data/catalog.ts'
 import { dyeById } from '../data/craft.ts'
-import type { PoseId } from '../types.ts'
+import { formationSpots } from '../data/season.ts'
+import type { AvatarId, FormationId, PoseId, SectionId } from '../types.ts'
 import { useApp } from '../state.tsx'
 import { BlockCube } from './Blocks.tsx'
 import { Mascot, type PieceLook } from './Mascot.tsx'
 
+const MATES: AvatarId[] = ['braids', 'puff', 'bun', 'bob', 'short', 'pony']
+
 export function Stage({
   pose = 'high-v',
+  formation,
   label,
   sub,
   tick = -1,
@@ -16,6 +20,7 @@ export function Stage({
   forceGym = false,
 }: {
   pose?: PoseId
+  formation?: FormationId
   label?: string
   sub?: string
   tick?: number
@@ -63,10 +68,12 @@ export function Stage({
           {signText}
         </div>
       ) : null}
-      <div className="mascot-wrap mascot-bob">
-        <Mascot
-          avatar={state.equipped.avatar}
+      {formation ? (
+        <Squad
+          formation={formation}
           pose={pose}
+          flyer={state.equipped.avatar}
+          size={compact ? 62 : 78}
           uniform={uniDye?.color ?? uniform?.color ?? '#D31266'}
           accent={uniDye?.accent ?? uniform?.accent ?? '#FFD6E8'}
           pom={pomDye?.color ?? pom?.color ?? '#D31266'}
@@ -75,9 +82,24 @@ export function Stage({
           uniformLook={lookOf(state.craft.uniform)}
           bowLook={lookOf(state.craft.bow)}
           pomLook={lookOf(state.craft.pom)}
-          size={compact ? 168 : 250}
         />
-      </div>
+      ) : (
+        <div className="mascot-wrap mascot-bob">
+          <Mascot
+            avatar={state.equipped.avatar}
+            pose={pose}
+            uniform={uniDye?.color ?? uniform?.color ?? '#D31266'}
+            accent={uniDye?.accent ?? uniform?.accent ?? '#FFD6E8'}
+            pom={pomDye?.color ?? pom?.color ?? '#D31266'}
+            pomAccent={pomDye?.accent ?? pom?.accent ?? '#F48CB6'}
+            bow={bowDye?.color ?? bow?.color ?? '#FFC24D'}
+            uniformLook={lookOf(state.craft.uniform)}
+            bowLook={lookOf(state.craft.bow)}
+            pomLook={lookOf(state.craft.pom)}
+            size={compact ? 168 : 250}
+          />
+        </div>
+      )}
       {label ? (
         <div className="stage-caption">
           <strong>{label}</strong>
@@ -92,6 +114,58 @@ export function Stage({
           ))}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+function Squad({
+  formation,
+  pose,
+  flyer,
+  size,
+  uniform,
+  accent,
+  pom,
+  pomAccent,
+  bow,
+  uniformLook,
+  bowLook,
+  pomLook,
+}: {
+  formation: FormationId
+  pose: PoseId
+  flyer: AvatarId
+  size: number
+  uniform: string
+  accent: string
+  pom: string
+  pomAccent: string
+  bow: string
+  uniformLook: PieceLook
+  bowLook: PieceLook
+  pomLook: PieceLook
+}) {
+  const pool = MATES.filter((id) => id !== flyer)
+  let mate = 0
+  return (
+    <div className={`squad squad-${formation}`}>
+      {formationSpots(formation, pose).map((spot, index) => (
+        <div key={`${spot.role}-${index}`} className={`athlete lift-${spot.lift}`} aria-label={spot.role}>
+          <Mascot
+            avatar={spot.flyer ? flyer : (pool[mate++] ?? 'bob')}
+            pose={spot.pose}
+            uniform={uniform}
+            accent={accent}
+            pom={pom}
+            pomAccent={pomAccent}
+            bow={bow}
+            uniformLook={uniformLook}
+            bowLook={bowLook}
+            pomLook={pomLook}
+            size={size}
+          />
+        </div>
+      ))}
     </div>
   )
 }
@@ -132,14 +206,15 @@ export function CountRow({ active }: { active: number }) {
   )
 }
 
-export function featuredPose(routine: { opening: string | null; chant: string | null; jumps: string | null; dance: string | null; stunt: string | null; ending: string | null }): {
+export function featuredPose(routine: Record<SectionId, string | null>): {
   pose: PoseId
   label: string
+  formation?: FormationId
 } {
-  const order = ['jumps', 'dance', 'stunt', 'chant', 'opening', 'ending'] as const
+  const order = ['stunts', 'pyramid', 'baskets', 'jumps', 'running', 'standing', 'dance'] as const
   for (const section of order) {
     const item = getItem(routine[section])
-    if (item?.pose) return { pose: item.pose, label: item.name }
+    if (item?.pose) return { pose: item.pose, label: item.name, formation: item.formation }
   }
-  return { pose: 'high-v', label: 'High V' }
+  return { pose: 'high-v', label: 'Prep', formation: 'stunt' }
 }

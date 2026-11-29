@@ -102,7 +102,17 @@ export function ParentDash({ onBack }: { onBack: () => void }) {
           </article>
           <article>
             <small>Routine</small>
-            <strong>{filled} / 6</strong>
+            <strong>{filled} / 7</strong>
+          </article>
+          <article>
+            <small>Team</small>
+            <strong>
+              L{state.team.level} {state.team.division}
+            </strong>
+          </article>
+          <article>
+            <small>Season</small>
+            <strong>{state.season.summit ? 'The Summit' : state.season.bid ? 'Bid earned' : `${state.season.results.length} meets`}</strong>
           </article>
         </section>
         <section>

@@ -1,14 +1,16 @@
-import { STARTER_OWNED } from '../data/catalog.ts'
+import { getItem, STARTER_OWNED } from '../data/catalog.ts'
 import { blankCraft, cleanCraft, cleanGym, starterGym } from '../data/craft.ts'
-import type { AppState, AvatarId, BlockId, Equipped, SectionId } from '../types.ts'
+import type { AppState, AvatarId, BlockId, Division, Equipped, MeetResult, SectionId, TeamState } from '../types.ts'
 
 const KEY = 'full-out-v1'
 const AVATARS: AvatarId[] = ['pony', 'braids', 'puff', 'bun', 'bob', 'short']
 
 export function freshState(): AppState {
   return {
-    version: 1,
+    version: 2,
     profile: null,
+    team: { gym: 'All Star Athletics', division: 'Youth', level: 1 },
+    season: { results: [], bid: false, jacket: false, summit: false, pending: null },
     settings: { sound: true, dyslexia: false, timer: false },
     counts: 0,
     stars: 0,
@@ -35,12 +37,13 @@ export function freshState(): AppState {
     gym: starterGym(),
     ownedBlocks: ['pink', 'gold', 'teal'],
     routine: {
-      opening: 'high-v',
-      chant: null,
-      jumps: null,
-      dance: null,
-      stunt: null,
-      ending: 'ending-bow',
+      standing: 'back-walkover',
+      running: 'round-off',
+      jumps: 'toe-touch',
+      stunts: 'prep',
+      pyramid: 'prep-pyramid',
+      baskets: 'load-in',
+      dance: 'dance-hit',
     },
     routineName: 'Full Out',
     badges: [],
@@ -78,11 +81,13 @@ export function normalize(raw: unknown): AppState {
   const equipped: Equipped = { ...base.equipped, ...(data.equipped ?? {}) }
   if (!AVATARS.includes(equipped.avatar)) equipped.avatar = 'pony'
   const routine = { ...base.routine }
-  const incoming = data.routine ?? ({} as Partial<Record<SectionId, string | null>>)
+  const incoming = (data.routine ?? {}) as Partial<Record<string, string | null>>
   for (const key of Object.keys(routine) as SectionId[]) {
     const value = incoming[key]
-    routine[key] = typeof value === 'string' || value === null ? value : routine[key]
+    if (typeof value === 'string' && getItem(value)?.kind === 'skill' && getItem(value)?.section === key) routine[key] = value
   }
+  if (typeof incoming.jumps === 'string' && getItem(incoming.jumps)?.section === 'jumps') routine.jumps = incoming.jumps
+  if (typeof incoming.dance === 'string' && getItem(incoming.dance)?.section === 'dance') routine.dance = incoming.dance
   const profile = data.profile?.name
     ? {
         name: String(data.profile.name).trim().slice(0, 16),
@@ -90,15 +95,19 @@ export function normalize(raw: unknown): AppState {
         created: num(data.profile.created) || Date.now(),
       }
     : null
+  const counts = num(data.counts)
+  const team = cleanTeam(data.team, counts, profile?.squad)
   return {
-    version: 1,
+    version: 2,
     profile: profile?.name ? profile : null,
+    team,
+    season: cleanSeason(data.season),
     settings: {
       sound: data.settings?.sound !== false,
       dyslexia: !!data.settings?.dyslexia,
       timer: !!data.settings?.timer,
     },
-    counts: num(data.counts),
+    counts,
     stars: num(data.stars),
     streak: {
       count: num(data.streak?.count),
@@ -134,6 +143,36 @@ export function normalize(raw: unknown): AppState {
       writingHelped: num(data.stats?.writingHelped),
       patterns: data.stats?.patterns && typeof data.stats.patterns === 'object' ? data.stats.patterns : {},
     },
+  }
+}
+
+const DIVISIONS: Division[] = ['Mini', 'Youth', 'Junior', 'Senior', 'Open']
+
+function levelFromCounts(counts: number): number {
+  if (counts >= 180) return 5
+  if (counts >= 120) return 4
+  if (counts >= 70) return 3
+  if (counts >= 30) return 2
+  return 1
+}
+
+function cleanTeam(raw: AppState['team'] | undefined, counts: number, squad?: string): TeamState {
+  const division = raw && DIVISIONS.includes(raw.division) ? raw.division : 'Youth'
+  const level = raw && Number.isInteger(raw.level) ? Math.min(7, Math.max(1, raw.level)) : levelFromCounts(counts)
+  const gym = typeof raw?.gym === 'string' && raw.gym.trim() ? raw.gym.trim().slice(0, 28) : squad?.replace(/'s Squad$/, ' Athletics').slice(0, 28) || 'All Star Athletics'
+  return { gym, division, level }
+}
+
+function cleanSeason(raw: AppState['season'] | undefined): AppState['season'] {
+  const results = Array.isArray(raw?.results)
+    ? raw.results.filter((item): item is MeetResult => !!item && typeof item === 'object' && typeof item.eventId === 'string').slice(-8)
+    : []
+  return {
+    results,
+    bid: !!raw?.bid || results.filter((result) => result.place === 1).length >= 2 || results.some((result) => result.eventId === 'gold-mark' && result.place <= 2),
+    jacket: !!raw?.jacket || !!raw?.bid || results.some((result) => result.eventId === 'gold-mark' && result.place <= 2),
+    summit: !!raw?.summit || results.some((result) => result.eventId === 'summit'),
+    pending: typeof raw?.pending === 'string' ? raw.pending : null,
   }
 }
 

@@ -2,20 +2,43 @@ import { useState } from 'react'
 import { playUnlock } from '../lib/audio.ts'
 import { nextReward } from '../lib/progress.ts'
 import { useApp } from '../state.tsx'
-import type { PoseId, Summary } from '../types.ts'
+import { eventById, placeLabel } from '../data/season.ts'
+import type { MeetResult, PoseId, Summary } from '../types.ts'
 import { Stage, featuredPose } from '../components/Stage.tsx'
 import { Confetti, Frame, Meter, badgeName } from '../components/Ui.tsx'
+
+function ScoreCard({ meet }: { meet: MeetResult }) {
+  const event = eventById(meet.eventId)
+  return (
+    <div className="score-sheet" data-testid="score-sheet">
+      <p className="kicker">{event?.name}</p>
+      <h3>
+        {placeLabel(meet.place)} · {meet.score}
+      </h3>
+      <p>Building {meet.building}</p>
+      <p>Tumbling {meet.tumbling}</p>
+      <p>Overall {meet.overall}</p>
+      <p>Execution {meet.execution}</p>
+      <p>
+        {meet.deductionLabel}
+        {meet.deduction ? ` −${meet.deduction}` : ''}
+      </p>
+    </div>
+  )
+}
 
 export function Celebrate({
   summary,
   onHome,
   onWatch,
   onBreak,
+  onSeason,
 }: {
   summary: Summary
   onHome: () => void
   onWatch: () => void
   onBreak: () => void
+  onSeason: () => void
 }) {
   const { state, buy } = useApp()
   const reward = nextReward(state)
@@ -32,7 +55,8 @@ export function Celebrate({
           <h2 className="instruction">{summary.heading}</h2>
           <p className="prompt">{summary.detail}</p>
           {summary.streakUp ? <p className="streak-pop">Day {state.streak.count} on the mat</p> : null}
-          <p className="earned">+{summary.earned} counts</p>
+          <p className="earned">+{summary.earned} points</p>
+          {summary.meet ? <ScoreCard meet={summary.meet} /> : null}
           {summary.newBadges.length > 0 ? (
             <p className="note">New badge: {summary.newBadges.map(badgeName).join(', ')}</p>
           ) : null}
@@ -61,17 +85,17 @@ export function Celebrate({
                     })
                   }}
                 >
-                  Add it · {reward.cost} counts
+                  Add it · {reward.cost} points
                 </button>
                 <button className="btn btn-ghost" type="button" data-testid="later" onClick={onHome}>
-                  Save my counts
+                  Save my points
                 </button>
               </>
             ) : (
               <>
                 <Meter have={state.counts} need={reward.cost} />
                 <p className="hint-line">
-                  {reward.cost - state.counts} more counts for {reward.name}.
+                  {reward.cost - state.counts} more points for {reward.name}.
                 </p>
               </>
             )}
@@ -87,8 +111,13 @@ export function Celebrate({
             Brain break
           </button>
         </div>
+        {summary.meet ? (
+          <button className="btn btn-navy" type="button" data-testid="back-season" onClick={onSeason}>
+            Season path
+          </button>
+        ) : null}
         <button className="btn btn-gold" type="button" data-testid="go-home" onClick={onHome}>
-          Back to the mat
+          Back to the floor
         </button>
       </div>
     </Frame>

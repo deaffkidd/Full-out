@@ -1,6 +1,10 @@
 export type AvatarId = 'pony' | 'braids' | 'puff' | 'bun' | 'bob' | 'short'
 
-export type SectionId = 'opening' | 'chant' | 'jumps' | 'dance' | 'stunt' | 'ending'
+export type SectionId = 'standing' | 'running' | 'jumps' | 'stunts' | 'pyramid' | 'baskets' | 'dance'
+
+export type FormationId = 'stunt' | 'pyramid' | 'tumble' | 'basket' | 'jump' | 'dance'
+
+export type Division = 'Mini' | 'Youth' | 'Junior' | 'Senior' | 'Open'
 
 export type PoseId =
   | 'high-v'
@@ -15,6 +19,10 @@ export type PoseId =
   | 'cradle'
   | 'bow'
   | 'ending'
+  | 'tuck'
+  | 'pike'
+  | 'liberty'
+  | 'extension'
 
 export type SpellActivity = 'type' | 'unscramble' | 'missing' | 'pick' | 'tiles'
 
@@ -30,6 +38,8 @@ export type Item = {
   blurb: string
   pose?: PoseId
   section?: SectionId
+  minLevel?: number
+  formation?: FormationId
   color?: string
   accent?: string
   text?: string
@@ -101,9 +111,39 @@ export type PracticeLog = {
   total: number
 }
 
+export type TeamState = {
+  gym: string
+  division: Division
+  level: number
+}
+
+export type MeetResult = {
+  eventId: string
+  score: number
+  place: 1 | 2 | 3 | 4
+  building: number
+  tumbling: number
+  overall: number
+  execution: number
+  deduction: number
+  deductionLabel: string
+  banner: string
+  at: number
+}
+
+export type SeasonState = {
+  results: MeetResult[]
+  bid: boolean
+  jacket: boolean
+  summit: boolean
+  pending: string | null
+}
+
 export type AppState = {
-  version: 1
+  version: 2
   profile: { name: string; squad: string; created: number } | null
+  team: TeamState
+  season: SeasonState
   settings: Settings
   counts: number
   stars: number
@@ -149,6 +189,7 @@ export type Summary = {
   finished: boolean
   streakUp: boolean
   newBadges: string[]
+  meet?: MeetResult
 }
 
 export type WritingFinish = {

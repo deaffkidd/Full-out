@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AVATARS, BADGES, ITEMS, SECTIONS, getItem } from '../data/catalog.ts'
+import { AVATARS, BADGES, DIVISIONS, ITEMS, SECTIONS, getItem, levelUpCost } from '../data/catalog.ts'
 import { useApp } from '../state.tsx'
 import type { Item, SectionId } from '../types.ts'
 import { Mascot } from '../components/Mascot.tsx'
@@ -7,25 +7,31 @@ import { Stage, featuredPose } from '../components/Stage.tsx'
 import { Frame } from '../components/Ui.tsx'
 
 export function Locker({ section, onBack }: { section?: SectionId; onBack: () => void }) {
-  const { state, buy, equip, place, updateProfile } = useApp()
+  const { state, buy, equip, place, updateProfile, updateTeam, levelUp } = useApp()
   const [tab, setTab] = useState<'routine' | 'looks' | 'badges'>('routine')
-  const [slot, setSlot] = useState<SectionId>(section ?? 'chant')
+  const [slot, setSlot] = useState<SectionId>(section ?? 'stunts')
   const [note, setNote] = useState('')
   const feature = featuredPose(state.routine)
   const skills = ITEMS.filter((item) => item.kind === 'skill')
 
   function takeSkill(item: Item) {
+    const need = item.minLevel ?? 1
+    if (need > state.team.level) {
+      setNote(`${item.name} needs Level ${need}. Your team is Level ${state.team.level}.`)
+      return
+    }
+    const section = item.section ?? slot
     if (!state.owned.includes(item.id)) {
       if (state.counts < item.cost) {
-        setNote(`${item.name} needs ${item.cost} counts. You have ${state.counts}.`)
+        setNote(`${item.name} needs ${item.cost} points. You have ${state.counts}.`)
         return
       }
       buy(item.id)
-      setNote(`${item.name} is yours.`)
+      setNote(`${item.name} is in the routine.`)
       return
     }
-    place(slot, item.id)
-    setNote(`${item.name} is in ${SECTIONS.find((part) => part.id === slot)?.label ?? 'the routine'}.`)
+    place(section, item.id)
+    setNote(`${item.name} is in ${SECTIONS.find((part) => part.id === section)?.label ?? 'the routine'}.`)
   }
 
   function takeLook(item: Item) {
@@ -35,7 +41,7 @@ export function Locker({ section, onBack }: { section?: SectionId; onBack: () =>
       return
     }
     if (state.counts < item.cost) {
-      setNote(`${item.name} needs ${item.cost} counts.`)
+      setNote(`${item.name} needs ${item.cost} points.`)
       return
     }
     buy(item.id)
@@ -43,9 +49,9 @@ export function Locker({ section, onBack }: { section?: SectionId; onBack: () =>
   }
 
   return (
-    <Frame title="Locker" onBack={onBack}>
+    <Frame title="Skills" onBack={onBack}>
       <div className="locker" data-testid="locker">
-        <Stage compact pose={feature.pose} label={feature.label} sub={state.profile?.squad} />
+        <Stage compact pose={feature.pose} formation={feature.formation} label={feature.label} sub={`${state.team.gym} · Level ${state.team.level}`} />
         <div className="tabs">
           {(['routine', 'looks', 'badges'] as const).map((name) => (
             <button key={name} className={tab === name ? 'chip on' : 'chip'} type="button" onClick={() => setTab(name)}>
@@ -58,15 +64,29 @@ export function Locker({ section, onBack }: { section?: SectionId; onBack: () =>
           <>
             <div className="name-row">
               <label className="field">
-                Routine name
-                <input value={state.routineName} maxLength={24} onChange={(event) => updateProfile({ routineName: event.target.value })} />
+                Gym
+                <input value={state.team.gym} maxLength={28} onChange={(event) => updateTeam({ gym: event.target.value })} />
               </label>
               <label className="field">
-                Squad name
-                <input value={state.profile?.squad ?? ''} maxLength={28} onChange={(event) => updateProfile({ squad: event.target.value })} />
+                Team
+                <input value={state.profile?.squad ?? ''} maxLength={28} onChange={(event) => updateTeam({ team: event.target.value })} />
               </label>
             </div>
-            <p className="tip">Tap a part, then tap a move you own.</p>
+            <div className="division-row">
+              {DIVISIONS.map((item) => (
+                <button key={item} className={state.team.division === item ? 'chip on' : 'chip'} type="button" onClick={() => updateTeam({ division: item })}>
+                  {item}
+                </button>
+              ))}
+            </div>
+            {state.team.level < 7 ? (
+              <button className="btn btn-gold" type="button" data-testid="level-up" disabled={state.counts < levelUpCost(state.team.level)} onClick={() => levelUp()}>
+                Level up to {state.team.level + 1} · {levelUpCost(state.team.level)} points
+              </button>
+            ) : (
+              <p className="note">Level 7. The top of all-star.</p>
+            )}
+            <p className="tip">Tap a section, then unlock a level-legal skill. Colors live in the Craft Room.</p>
             <div className="slots">
               {SECTIONS.map((part) => {
                 const skill = getItem(state.routine[part.id])
@@ -78,15 +98,16 @@ export function Locker({ section, onBack }: { section?: SectionId; onBack: () =>
                 )
               })}
             </div>
-            <p className="safety">Hit poses are for the app. Practice real stunts only with your coach.</p>
+            <p className="safety">Pictures only. Real skills are learned with a coach.</p>
             <div className="card-grid">
-              {skills.map((item) => {
+              {skills.filter((item) => item.section === slot).map((item) => {
                 const owned = state.owned.includes(item.id)
                 const placed = state.routine[slot] === item.id
+                const locked = (item.minLevel ?? 1) > state.team.level
                 return (
-                  <button key={item.id} className={placed ? 'pick-card selected' : 'pick-card'} type="button" onClick={() => takeSkill(item)}>
+                  <button key={item.id} className={placed ? 'pick-card selected' : locked ? 'pick-card locked' : 'pick-card'} type="button" data-testid={`skill-${item.id}`} onClick={() => takeSkill(item)}>
                     <strong>{item.name}</strong>
-                    <span>{owned ? item.blurb : `${item.cost} counts`}</span>
+                    <span>{locked ? `Level ${item.minLevel}` : owned ? (placed ? 'In the routine' : 'Tap to use') : item.cost === 0 ? 'Unlock' : `${item.cost} points`}</span>
                   </button>
                 )
               })}
@@ -113,7 +134,7 @@ export function Locker({ section, onBack }: { section?: SectionId; onBack: () =>
                     return (
                       <button key={item.id} className={on ? 'pick-card selected' : 'pick-card'} type="button" onClick={() => takeLook(item)}>
                         <strong>{item.name}</strong>
-                        <span>{owned ? (on ? 'Wearing' : 'Tap to wear') : `${item.cost} counts`}</span>
+                        <span>{owned ? (on ? 'Wearing' : 'Tap to wear') : `${item.cost} points`}</span>
                       </button>
                     )
                   })}

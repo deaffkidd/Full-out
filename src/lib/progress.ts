@@ -86,7 +86,9 @@ export function grantBadges(state: AppState): AppState {
   const mastered = Object.values(state.words).filter((word) => word.mastered).length
   if (state.stats.rounds >= 1) have.add('first-count')
   if (filled >= 3) have.add('three-filled')
-  if (filled >= 6) have.add('full-routine')
+  if (filled >= 7) have.add('full-routine')
+  if (state.season.bid) have.add('bid')
+  if (state.season.summit) have.add('summit-team')
   if (state.streak.count >= 3) have.add('streak-3')
   if (state.streak.count >= 7) have.add('streak-7')
   if (mastered >= 10) have.add('words-10')
@@ -167,9 +169,17 @@ export function equipItem(state: AppState, id: string): AppState {
   return { ...state, equipped: { ...state.equipped, [key]: id } }
 }
 
+export function levelUp(state: AppState): AppState {
+  if (state.team.level >= 7) return state
+  const cost = 40 * state.team.level
+  if (state.counts < cost) return state
+  return grantBadges({ ...state, counts: state.counts - cost, team: { ...state.team, level: state.team.level + 1 } })
+}
+
 export function buyItem(state: AppState, id: string): AppState {
   const item = getItem(id)
   if (!item || state.owned.includes(id) || state.counts < item.cost) return state
+  if (item.kind === 'skill' && (item.minLevel ?? 1) > state.team.level) return state
   let next: AppState = { ...state, counts: state.counts - item.cost, owned: [...state.owned, id] }
   if (item.kind === 'skill' && item.section && !next.routine[item.section]) {
     next = { ...next, routine: { ...next.routine, [item.section]: id } }
@@ -189,7 +199,7 @@ export function nextReward(state: AppState): Item | null {
 }
 
 function cheapest(state: AppState, test: (item: Item) => boolean): Item | null {
-  const locked = ITEMS.filter((item) => test(item) && !state.owned.includes(item.id))
+  const locked = ITEMS.filter((item) => test(item) && !state.owned.includes(item.id) && (item.kind !== 'skill' || (item.minLevel ?? 1) <= state.team.level))
   locked.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))
   return locked[0] ?? null
 }

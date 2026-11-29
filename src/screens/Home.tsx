@@ -13,6 +13,7 @@ export type Route =
   | { name: 'write'; mode: WriteMode }
   | { name: 'celebrate'; summary: Summary }
   | { name: 'watch' }
+  | { name: 'season' }
   | { name: 'locker'; section?: SectionId }
   | { name: 'craft' }
   | { name: 'gym' }
@@ -34,7 +35,7 @@ export function Home({ go }: { go: (route: Route) => void }) {
               <p className="kicker">{state.profile?.squad}</p>
               <h2>Your routine</h2>
             </div>
-            <p className="filled">{filled} of 6 parts</p>
+            <p className="filled">{filled} of 7 · Level {state.team.level} {state.team.division}</p>
           </div>
           <div className="slots">
             {SECTIONS.map((section) => {
@@ -68,9 +69,9 @@ export function Home({ go }: { go: (route: Route) => void }) {
           )}
         </section>
         <div className="home-main">
-          <Stage pose={feature.pose} label={feature.label} sub="On the mat" />
+          <Stage pose={feature.pose} formation={feature.formation} label={feature.label} sub={`${state.team.gym} · Level ${state.team.level} ${state.team.division}`} />
           <div className="action-stack">
-            <p className="coach-line">Practice to unlock the next 8-count.</p>
+            <p className="coach-line">Practice points unlock the next all-star skill.</p>
             <button className="btn btn-primary btn-xl" type="button" data-testid="start-spelling" onClick={() => go({ name: 'spell-pick' })}>
               Practice spelling
             </button>
@@ -79,6 +80,9 @@ export function Home({ go }: { go: (route: Route) => void }) {
             </button>
             <button className="btn btn-navy btn-xl" type="button" data-testid="watch-routine" onClick={() => go({ name: 'watch' })}>
               Watch routine
+            </button>
+            <button className="btn btn-primary btn-xl" type="button" data-testid="open-season" onClick={() => go({ name: 'season' })}>
+              {state.season.pending ? 'Competition day' : 'Season'}
             </button>
             <div className="mini-actions">
               <button className="btn btn-ghost" type="button" data-testid="open-craft" onClick={() => go({ name: 'craft' })}>
@@ -90,8 +94,8 @@ export function Home({ go }: { go: (route: Route) => void }) {
               <button className="btn btn-ghost" type="button" data-testid="brain-break" onClick={() => go({ name: 'brain' })}>
                 Brain break
               </button>
-              <button className="btn btn-ghost" type="button" data-testid="open-locker" onClick={() => go({ name: 'locker' })}>
-                Locker
+              <button className="btn btn-ghost" type="button" data-testid="open-skills" onClick={() => go({ name: 'locker' })}>
+                Skills
               </button>
             </div>
             <button className="text-btn" type="button" data-testid="parent-link" onClick={() => go({ name: 'gate' })}>
