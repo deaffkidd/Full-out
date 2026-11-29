@@ -218,16 +218,19 @@ h2, h3 { margin: 0; }
 }
 .routine-ribbon {
   position: absolute;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 22px;
+  left: 22px;
+  max-width: min(11rem, 34%);
   background: white;
   color: var(--ink);
   border: 3px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 14px;
+  border-radius: 16px;
+  padding: 4px 12px;
   font-weight: 700;
-  z-index: 2;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  z-index: 3;
 }
 .foam-sign {
   position: absolute;
@@ -329,6 +332,24 @@ h2, h3 { margin: 0; }
 .prompt, .tip, .note, .hint-line, .coach-line { text-align: center; }
 .prompt { font-size: 24px; margin: 4px 0; }
 .live-sentence { font-size: 32px; font-weight: 700; }
+.target-word {
+  background: #ffe14a;
+  color: #241b3a;
+  border-radius: 0.22em;
+  padding: 0.02em 0.2em;
+  text-decoration: underline;
+  text-decoration-color: #d31266;
+  text-decoration-thickness: 0.14em;
+  text-underline-offset: 0.16em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+html.dyslexia .target-word {
+  color: #241b3a;
+  background: #ffe14a;
+  text-decoration-thickness: 0.16em;
+  text-underline-offset: 0.22em;
+}
 .pips { display: flex; gap: 6px; align-items: center; justify-content: center; }
 .pips i { width: 18px; height: 18px; border-radius: 99px; border: 3px solid var(--line); background: transparent; }
 .pips .now { background: var(--gold); }

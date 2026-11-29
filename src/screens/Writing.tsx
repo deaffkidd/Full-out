@@ -159,7 +159,7 @@ function FixCard({ task, onDone }: { task: FixTask; onDone: (clean: boolean) => 
   const [note, setNote] = useState('')
   const [done, setDone] = useState(false)
   const step = steps[stepIndex]
-  const sentence = `${words.map((word) => word.text).join(' ')}${end}`
+  const markedIndex = step && step.index >= 0 && (step.kind === 'spell' || step.kind === 'cap') ? step.index : null
 
   function advance(didHelp: boolean) {
     const nextHelp = helped || didHelp
@@ -174,7 +174,17 @@ function FixCard({ task, onDone }: { task: FixTask; onDone: (clean: boolean) => 
 
   return (
     <div data-testid="fix-card">
-      <p className="prompt live-sentence">{sentence || '...'}</p>
+      <p className="prompt live-sentence" data-testid="fix-sentence">
+        {words.map((word, index) => (
+          <span key={`${word.correct}-${index}`}>
+            {index > 0 ? ' ' : null}
+            <span className={markedIndex === index ? 'target-word' : undefined} data-testid={markedIndex === index ? 'target-word' : undefined}>
+              {word.text}
+            </span>
+          </span>
+        ))}
+        {end}
+      </p>
       {done || !step ? (
         <div className="feedback yes">
           <p className="note">{helped ? 'Fixed. Nice work.' : 'Clean sentence!'}</p>
