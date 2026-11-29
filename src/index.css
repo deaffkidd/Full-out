@@ -378,6 +378,26 @@ html.dyslexia .target-word {
   font-size: 22px;
 }
 .tile { font-size: 30px; }
+.tile.locked {
+  background: #d8f5df;
+  color: #0f6b38;
+  border-color: #157a45;
+  box-shadow: 0 4px 0 #157a45;
+}
+.tile.wrong {
+  background: #ffd4dc;
+  color: #9f1239;
+  border-color: #9f1239;
+  box-shadow: 0 4px 0 #9f1239;
+  animation: tile-shake 0.45s ease;
+}
+@keyframes tile-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
 .known { font-size: 36px; font-weight: 700; min-width: 28px; text-align: center; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .choice { font-size: 28px; }

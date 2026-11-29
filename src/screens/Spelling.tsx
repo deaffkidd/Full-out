@@ -15,7 +15,7 @@ import { useApp } from '../state.tsx'
 import type { SpellActivity, SpellResult, Summary, WordItem } from '../types.ts'
 import { Frame, Pips, RoundTimer, useElapsed } from '../components/Ui.tsx'
 
-type Token = { id: string; letter: string }
+type Token = { id: string; letter: string; status?: 'locked' | 'wrong' }
 
 const HELP: Record<SpellActivity, string> = {
   type: 'Type the word you hear.',
@@ -60,6 +60,8 @@ export function SpellingRound({
   )
   const [choices, setChoices] = useState<string[]>(() => (queue[0] ? choicesFor(queue[0]) : []))
   const [seen, setSeen] = useState(0)
+  const helpedRef = useRef(false)
+  const timers = useRef<number[]>([])
 
   if (word && seen !== index) {
     setSeen(index)
@@ -73,7 +75,16 @@ export function SpellingRound({
     setBank(makeBank(word, activity, index))
     setFilled(blankIndexes(word.word).map(() => null))
     setChoices(choicesFor(word))
+    helpedRef.current = false
+    clearTileTimers(timers)
   }
+
+  useEffect(() => {
+    return () => {
+      timers.current.forEach((id) => window.clearTimeout(id))
+      timers.current = []
+    }
+  }, [index])
 
   useEffect(() => {
     if (!word) return
@@ -124,26 +135,117 @@ export function SpellingRound({
     playAlmost()
   }
 
-  function checkBuilt(letters: string) {
-    if (letters.length < word.word.length) {
-      setNote('Use every letter of the word.')
+  function finishWord() {
+    if (phase !== 'ask') return
+    timers.current.forEach((id) => window.clearTimeout(id))
+    timers.current = []
+    const clean = !helpedRef.current && !retry
+    record(clean)
+    setNote(clean ? "Yes! That's the one." : 'Locked in.')
+    setPhase('yes')
+    playCorrect()
+  }
+
+  function holdWrong(back: () => void) {
+    helpedRef.current = true
+    setNote('That letter goes back. Green letters stay.')
+    playAlmost()
+    const id = window.setTimeout(() => {
+      timers.current = timers.current.filter((item) => item !== id)
+      back()
+    }, 700)
+    timers.current.push(id)
+  }
+
+  function placeOrdered(token: Token) {
+    if (phase !== 'ask') return
+    const target = word.word.split('')
+    const locked = placed.filter((item) => item.status === 'locked')
+    if (locked.length >= target.length) return
+    const expected = target[locked.length] ?? ''
+    setBank((curr) => curr.filter((item) => item.id !== token.id))
+    if (lettersMatch(token.letter, expected)) {
+      const next = [...locked, { ...token, letter: expected, status: 'locked' as const }]
+      setPlaced(next)
+      if (next.length === target.length) finishWord()
       return
     }
-    if (sameWord(letters, word.word)) succeed(retry ? 'Locked in.' : "Yes! That's the one.")
-    else miss()
+    const wrong = { ...token, status: 'wrong' as const }
+    setPlaced([...locked, wrong])
+    holdWrong(() => {
+      setPlaced((curr) => curr.filter((item) => item.id !== wrong.id))
+      setBank((curr) => (curr.some((item) => item.id === token.id) ? curr : [...curr, { id: token.id, letter: token.letter }]))
+    })
+  }
+
+  function placeBlank(token: Token) {
+    if (phase !== 'ask') return
+    const spot = filled.findIndex((item) => !item)
+    if (spot < 0) return
+    const expected = word.word[blanks[spot] ?? -1] ?? ''
+    setBank((curr) => curr.filter((item) => item.id !== token.id))
+    if (lettersMatch(token.letter, expected)) {
+      const next = filled.slice()
+      next[spot] = { ...token, letter: expected, status: 'locked' }
+      setFilled(next)
+      if (next.every((item) => item?.status === 'locked')) finishWord()
+      return
+    }
+    const next = filled.slice()
+    next[spot] = { ...token, status: 'wrong' }
+    setFilled(next)
+    holdWrong(() => {
+      setFilled((curr) => {
+        const copy = curr.slice()
+        if (copy[spot]?.id === token.id) copy[spot] = null
+        return copy
+      })
+      setBank((curr) => (curr.some((item) => item.id === token.id) ? curr : [...curr, { id: token.id, letter: token.letter }]))
+    })
+  }
+
+  function checkBuilt() {
+    const target = word.word.split('')
+    const locked = placed.filter((item) => item.status === 'locked')
+    if (locked.length === target.length && locked.every((item, spot) => lettersMatch(item.letter, target[spot] ?? ''))) {
+      finishWord()
+      return
+    }
+    const wrongs = placed.filter((item) => item.status !== 'locked')
+    if (wrongs.length === 0) {
+      setNote(locked.length ? 'Green letters stay. Tap the next letter.' : 'Tap the letters in order.')
+      return
+    }
+    setPlaced([...locked, ...wrongs.map((item) => ({ ...item, status: 'wrong' as const }))])
+    const ids = new Set(wrongs.map((item) => item.id))
+    holdWrong(() => {
+      setPlaced((curr) => curr.filter((item) => !ids.has(item.id)))
+      setBank((curr) => {
+        const have = new Set(curr.map((item) => item.id))
+        return [...curr, ...wrongs.filter((item) => !have.has(item.id)).map((item) => ({ id: item.id, letter: item.letter }))]
+      })
+    })
   }
 
   function checkMissing() {
-    if (filled.some((token) => !token)) {
-      setNote('Fill every blank.')
+    const wrongs = filled.flatMap((token) => (token && token.status !== 'locked' ? [token] : []))
+    if (filled.every((token) => token?.status === 'locked')) {
+      finishWord()
       return
     }
-    const chars = word.word.split('')
-    blanks.forEach((spot, spotIndex) => {
-      chars[spot] = filled[spotIndex]?.letter ?? ''
+    if (wrongs.length === 0) {
+      setNote(filled.some((token) => token?.status === 'locked') ? 'Green letters stay. Fill the open spots.' : 'Fill every blank.')
+      return
+    }
+    setFilled(filled.map((token) => (token && token.status !== 'locked' ? { ...token, status: 'wrong' } : token)))
+    const ids = new Set(wrongs.map((item) => item.id))
+    holdWrong(() => {
+      setFilled((curr) => curr.map((token) => (token && ids.has(token.id) ? null : token)))
+      setBank((curr) => {
+        const have = new Set(curr.map((item) => item.id))
+        return [...curr, ...wrongs.filter((item) => !have.has(item.id)).map((item) => ({ id: item.id, letter: item.letter }))]
+      })
     })
-    if (sameWord(chars.join(''), word.word)) succeed(retry ? 'Locked in.' : "Yes! That's the one.")
-    else miss()
   }
 
   function finish(done: boolean) {
@@ -183,7 +285,7 @@ export function SpellingRound({
         <Pips total={queue.length} index={index} marks={marks} />
         {state.settings.timer ? <RoundTimer /> : null}
         <p className="tip">{meta.tip}</p>
-        <div data-testid="activity" data-kind={activity}>
+        <div data-testid="activity" data-kind={activity} data-word={word.word}>
           <h2 className="instruction">{HELP[activity]}</h2>
           <p data-testid="prompt" className={showSentence ? 'prompt' : 'sr-only'}>
             {cloze(word.sentence, word.word)}
@@ -254,23 +356,17 @@ export function SpellingRound({
 
           {phase === 'ask' && (activity === 'unscramble' || activity === 'tiles') ? (
             <>
-              <div className="slot-line">
+              <div className="slot-line" data-testid="slot-line">
                 {placed.length === 0 ? <span className="ghost">Tap letters below</span> : null}
                 {placed.map((token) => (
-                  <button key={token.id} className="tile" type="button" data-testid="placed-letter" onClick={() => {
-                    setPlaced(placed.filter((item) => item.id !== token.id))
-                    setBank([...bank, token])
-                  }}>
+                  <span key={token.id} className={token.status === 'wrong' ? 'tile wrong' : 'tile locked'} data-testid="placed-letter" data-status={token.status ?? 'locked'}>
                     {token.letter}
-                  </button>
+                  </span>
                 ))}
               </div>
               <div className="bank">
                 {bank.map((token) => (
-                  <button key={token.id} className="tile" type="button" data-testid="bank-letter" onClick={() => {
-                    setPlaced([...placed, token])
-                    setBank(bank.filter((item) => item.id !== token.id))
-                  }}>
+                  <button key={token.id} className="tile" type="button" data-testid="bank-letter" onClick={() => placeOrdered(token)}>
                     {token.letter}
                   </button>
                 ))}
@@ -285,22 +381,11 @@ export function SpellingRound({
                   const spot = blanks.indexOf(letterIndex)
                   if (spot === -1) return <span key={letterIndex} className="known">{letter}</span>
                   const token = filled[spot]
+                  const status = token?.status === 'wrong' ? 'wrong' : token?.status === 'locked' ? 'locked' : 'blank'
                   return (
-                    <button
-                      key={letterIndex}
-                      className="tile blank"
-                      type="button"
-                      data-testid="blank"
-                      onClick={() => {
-                        if (!token) return
-                        const next = filled.slice()
-                        next[spot] = null
-                        setFilled(next)
-                        setBank([...bank, token])
-                      }}
-                    >
+                    <span key={letterIndex} className={`tile ${status}`} data-testid="blank" data-status={status}>
                       {token?.letter ?? ''}
-                    </button>
+                    </span>
                   )
                 })}
               </div>
@@ -312,12 +397,7 @@ export function SpellingRound({
                     type="button"
                     data-testid="bank-letter"
                     onClick={() => {
-                      const spot = filled.findIndex((item) => !item)
-                      if (spot < 0) return
-                      const next = filled.slice()
-                      next[spot] = token
-                      setFilled(next)
-                      setBank(bank.filter((item) => item.id !== token.id))
+                      placeBlank(token)
                     }}
                   >
                     {token.letter}
@@ -362,7 +442,7 @@ export function SpellingRound({
             </button>
           ) : null}
           {phase === 'ask' && (activity === 'unscramble' || activity === 'tiles') ? (
-            <button className="btn btn-primary" type="button" data-testid="check" onClick={() => checkBuilt(placed.map((token) => token.letter).join(''))}>
+            <button className="btn btn-primary" type="button" data-testid="check" onClick={checkBuilt}>
               Check
             </button>
           ) : null}
@@ -406,6 +486,15 @@ export function SpellingRound({
       ) : null}
     </Frame>
   )
+}
+
+function lettersMatch(got: string, expected: string): boolean {
+  return got.toLowerCase().replace(/[’‘]/g, "'") === expected.toLowerCase().replace(/[’‘]/g, "'")
+}
+
+function clearTileTimers(timers: { current: number[] }) {
+  timers.current.forEach((id) => window.clearTimeout(id))
+  timers.current = []
 }
 
 function makeBank(word: WordItem, activity: SpellActivity, index: number): Token[] {
